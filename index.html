@@ -1,0 +1,466 @@
+<!--
+  Copyright (c) 2026 Alan Miller
+  Released under the MIT License
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Relationshapez: Cantor Fractal</title>
+<style>
+:root{
+  --gw-blue:#033C5A;
+  --gw-buff:#D6BF91;
+  --gw-buff-dark:#9C7A3E;
+  --gw-light:#7FBAE3;
+  --bg:#F7F5F0;
+  --panel:#FFFFFF;
+  --line:#D7DDE4;
+  --text:#1F2937;
+  --muted:#6B7280;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overscroll-behavior:none}
+body{padding:10px}
+.app{max-width:760px;margin:0 auto;display:grid;gap:10px}
+.panel{background:var(--panel);border-radius:18px;padding:12px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{border:0;background:var(--gw-blue);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation;line-height:1}
+.btn.secondary{background:var(--gw-buff);color:var(--gw-blue)}
+.btn.arrow{font-size:1.15rem;min-width:46px;padding:10px 12px}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+.iterations{font-weight:800;color:var(--gw-blue);margin-left:auto;white-space:nowrap}
+.controls{display:grid;grid-template-columns:1fr;gap:10px}
+.field-grid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
+label{font-weight:800;color:var(--gw-blue)}
+input[type="number"]{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;font-weight:700;background:#fff;color:var(--text)}
+input[type="number"]:focus{outline:none;border-color:var(--gw-blue);box-shadow:0 0 0 3px rgba(3,60,90,.10)}
+input[type="range"]{width:100%;accent-color:var(--gw-blue);min-height:34px}
+.canvas-wrap{position:relative;border:1px solid var(--line);border-radius:18px;overflow:auto;background:radial-gradient(circle at 20% 20%, rgba(214,191,145,.22), transparent 34%), linear-gradient(180deg, #ffffff 0%, #fbfaf6 100%);max-height:min(68vh,590px);min-height:380px;touch-action:none;cursor:grab}
+.canvas-wrap.dragging{cursor:grabbing}
+canvas{display:block;width:100%;min-width:100%;height:420px;touch-action:none}
+.range-readout{position:sticky;top:8px;left:50%;transform:translateX(-50%);z-index:5;width:max-content;max-width:calc(100% - 24px);margin-bottom:-48px;background:rgba(255,255,255,.92);border:1px solid rgba(3,60,90,.12);border-radius:14px;padding:6px 11px;color:var(--gw-blue);font-size:.76rem;font-weight:800;pointer-events:none;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06);line-height:1.25}
+.range-readout .base3{color:var(--gw-buff-dark);font-size:.72rem;margin-top:2px;white-space:nowrap}
+.zoom-note{position:sticky;left:calc(100% - 120px);bottom:10px;width:max-content;margin-top:-38px;background:rgba(255,255,255,.88);border:1px solid rgba(3,60,90,.12);border-radius:999px;padding:6px 10px;color:var(--muted);font-size:.75rem;font-weight:700;pointer-events:none;opacity:0;transition:opacity .2s ease}
+.zoom-note.show{opacity:1}
+@media (min-width:700px){.controls{grid-template-columns:1fr 1fr}}
+@media (max-width:430px){body{padding:8px}.panel{padding:10px;border-radius:16px}.btn{padding:10px 12px}.topbar{align-items:flex-start}.iterations{width:100%;margin-left:0}.field-grid{grid-template-columns:54px minmax(0,1fr)}.canvas-wrap{max-height:62vh;min-height:330px}.btn.arrow{min-width:44px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="panel topbar">
+    <div class="btn-row">
+      <button id="animateBtn" class="btn" type="button">Animate</button>
+      <button id="resetBtn" class="btn secondary" type="button">Reset</button>
+      <button id="backBtn" class="btn secondary arrow" type="button" aria-label="Previous iteration">◀</button>
+      <button id="forwardBtn" class="btn secondary arrow" type="button" aria-label="Next iteration">▶</button>
+    </div>
+    <div id="iterationCount" class="iterations">0 iterations</div>
+  </div>
+
+  <div class="panel controls" aria-label="Controls">
+    <div class="field-grid">
+      <label for="maxInput">Max</label>
+      <input id="maxInput" type="number" min="1" max="18" step="1" value="6" inputmode="numeric" />
+    </div>
+    <div class="field-grid">
+      <label for="speedSlider">Speed</label>
+      <input id="speedSlider" type="range" min="1" max="100" value="45" />
+    </div>
+  </div>
+
+  <div class="panel">
+    <div id="canvasWrap" class="canvas-wrap" aria-label="Cantor fractal drawing canvas">
+      <div id="rangeReadout" class="range-readout"><div>Range: 0 to 1</div><div class="base3">Base 3: 0 to 1</div></div>
+      <canvas id="canvas"></canvas>
+      <div id="zoomNote" class="zoom-note">zoomed view</div>
+    </div>
+  </div>
+</div>
+<script>
+(()=>{
+'use strict';
+const GW_BLUE = '#033C5A';
+const GW_BUFF = '#D6BF91';
+const GW_BUFF_DARK = '#9C7A3E';
+const GW_LIGHT = '#7FBAE3';
+const BG = '#FFFCF6';
+
+const canvas = document.getElementById('canvas');
+const wrap = document.getElementById('canvasWrap');
+const ctx = canvas.getContext('2d', { alpha:false });
+const animateBtn = document.getElementById('animateBtn');
+const resetBtn = document.getElementById('resetBtn');
+const backBtn = document.getElementById('backBtn');
+const forwardBtn = document.getElementById('forwardBtn');
+const maxInput = document.getElementById('maxInput');
+const speedSlider = document.getElementById('speedSlider');
+const iterationCount = document.getElementById('iterationCount');
+const rangeReadout = document.getElementById('rangeReadout');
+const zoomNote = document.getElementById('zoomNote');
+
+let cssW=0, cssH=0, dpr=1;
+let running=false, raf=0, lastTick=0;
+let currentIteration=0;
+let transition=null;
+let view={scale:1, tx:0, ty:0};
+let pointerState={dragging:false,lastX:0,lastY:0,pointers:new Map(),pinchDist:0,pinchScale:1,pinchCenter:null};
+const segmentCache=[[{a:0,b:1}]];
+
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v));}
+function getMax(){return clamp(Math.round(Number(maxInput.value)||6),1,18);}
+function maxZoom(){
+  // Stop when the visible horizontal range is about one smallest interval
+  // from the currently selected maximum stage. Since the visible span is
+  // cssW / (usableWidth * view.scale), this makes span = 1 / 3^Max.
+  const usable=Math.max(1, cssW - 2*sidePad());
+  return Math.max(1, (cssW * Math.pow(3, getMax())) / usable);
+}
+function isSlow(){return Number(speedSlider.value)<=1;}
+function clampViewScale(){view.scale=clamp(view.scale,.8,maxZoom());}
+function rowGap(){return 46;}
+function topPad(){return 34;}
+function sidePad(){return 34;}
+function lineThickness(){return Math.max(5, Math.min(13, 8 + view.scale*.35));}
+function baseContentHeight(){return topPad()*2 + (getMax()+1)*rowGap();}
+function visibleContentHeight(){return topPad()*2 + (Math.max(getMax(), currentIteration+(transition?1:0))+1)*rowGap();}
+function setCanvasCssHeight(){
+  const wanted=Math.max(420, baseContentHeight());
+  canvas.style.height = wanted + 'px';
+}
+function formatRangeValue(v, span){
+  if(Math.abs(v)<1e-15)v=0;
+  const decimals=clamp(Math.ceil(-Math.log10(Math.max(span, 1e-15)))+3, 6, 14);
+  if(Math.abs(v)>=1000000) return v.toExponential(5);
+  return Number(v.toFixed(decimals)).toString();
+}
+function formatBase3Value(v, span){
+  if(Math.abs(v)<1e-15)v=0;
+  if(Math.abs(v-1)<1e-15)v=1;
+  const sign=v<0?'-':'';
+  let x=Math.abs(v);
+  const integerPart=Math.floor(x);
+  let frac=x-integerPart;
+  const intText=integerPart.toString(3);
+  if(frac<1e-15)return sign+intText;
+  const digits=clamp(Math.ceil(-Math.log(Math.max(span, 1e-18))/Math.log(3))+5, 8, 32);
+  let out='';
+  for(let i=0;i<digits;i++){
+    frac*=3;
+    const d=Math.floor(frac+1e-14);
+    out+=String(Math.min(2,d));
+    frac-=d;
+    if(frac<1e-15)break;
+  }
+  return sign+intText+'.'+out;
+}
+function updateRangeReadout(){
+  const left=screenToX(0);
+  const right=screenToX(cssW);
+  const span=Math.abs(right-left);
+  rangeReadout.innerHTML=`<div>Range: ${formatRangeValue(left, span)} to ${formatRangeValue(right, span)}</div><div class="base3">Base 3: ${formatBase3Value(left, span)} to ${formatBase3Value(right, span)}</div>`;
+}
+function setIterationText(){
+  const n=currentIteration;
+  iterationCount.textContent=n.toLocaleString()+` iteration${n===1?'':'s'}`;
+}
+function updateButtons(){
+  const max=getMax();
+  animateBtn.textContent=running?'Pause':'Animate';
+  backBtn.disabled=running || currentIteration<=0;
+  forwardBtn.disabled=running || currentIteration>=max;
+  maxInput.value=max;
+}
+function cantorStep(segments){
+  const next=[];
+  for(const s of segments){
+    const third=(s.b-s.a)/3;
+    next.push({a:s.a,b:s.a+third},{a:s.b-third,b:s.b});
+  }
+  return next;
+}
+function getSegments(depth){
+  while(segmentCache.length<=depth){
+    segmentCache.push(cantorStep(segmentCache[segmentCache.length-1]));
+  }
+  return segmentCache[depth];
+}
+function getRemovedMiddles(depth){
+  return getSegments(depth).map(s=>{
+    const third=(s.b-s.a)/3;
+    return {a:s.a+third,b:s.b-third};
+  });
+}
+function xToScreen(x){
+  const usable=Math.max(1,cssW-sidePad()*2);
+  return sidePad()+view.tx + x*usable*view.scale;
+}
+function screenToX(px){
+  const usable=Math.max(1,cssW-sidePad()*2);
+  return (px-sidePad()-view.tx)/(usable*view.scale);
+}
+function yForRow(row){return topPad()+view.ty+row*rowGap();}
+function clear(){ctx.fillStyle=BG;ctx.fillRect(0,0,cssW,cssH);}
+function drawGuide(){
+  const y=yForRow(0)-17;
+  ctx.save();
+  ctx.strokeStyle='rgba(3,60,90,.12)';
+  ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(xToScreen(0), y);
+  ctx.lineTo(xToScreen(1), y);
+  ctx.stroke();
+  ctx.fillStyle='rgba(3,60,90,.58)';
+  ctx.font='700 11px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  ctx.textBaseline='middle';
+  ctx.fillText('0', xToScreen(0)-3, y-12);
+  ctx.textAlign='right';
+  ctx.fillText('1', xToScreen(1)+3, y-12);
+  ctx.restore();
+}
+function drawRowLabel(row){
+  const y=yForRow(row);
+  if(y<-28 || y>cssH+28)return;
+  ctx.save();
+  ctx.font='900 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  ctx.textAlign='left';
+  ctx.textBaseline='middle';
+  ctx.lineWidth=4;
+  ctx.strokeStyle='rgba(255,252,246,.96)';
+  ctx.strokeText(String(row), 8, y);
+  ctx.fillStyle=GW_BUFF;
+  ctx.fillText(String(row), 8, y);
+  ctx.restore();
+}
+function drawSegments(row, segments, alpha=1){
+  const y=yForRow(row);
+  if(y<-30 || y>cssH+30)return;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.strokeStyle=`rgba(3,60,90,${alpha})`;
+  ctx.lineWidth=lineThickness();
+  ctx.beginPath();
+  for(const s of segments){
+    const x1=xToScreen(s.a), x2=xToScreen(s.b);
+    if(x2<-80 || x1>cssW+80)continue;
+    ctx.moveTo(x1,y);
+    ctx.lineTo(x2,y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function drawRemoved(row, removed, progress){
+  const y=yForRow(row);
+  if(y<-34 || y>cssH+34)return;
+  const alpha=clamp(1-progress*.25,0,1);
+  const shrink=clamp(progress,0,1);
+  ctx.save();
+  ctx.lineCap='butt';
+  ctx.lineWidth=lineThickness()+5;
+  ctx.strokeStyle=`rgba(156,122,62,${alpha})`;
+  ctx.beginPath();
+  for(const s of removed){
+    const mid=(s.a+s.b)/2;
+    const half=(s.b-s.a)*(1-shrink*.92)/2;
+    const a=mid-half, b=mid+half;
+    const x1=xToScreen(a), x2=xToScreen(b);
+    if(x2<-80 || x1>cssW+80)continue;
+    ctx.moveTo(x1,y);
+    ctx.lineTo(x2,y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function drawThinPreview(row, segments){
+  const y=yForRow(row);
+  if(y<-30 || y>cssH+30)return;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.strokeStyle='rgba(3,60,90,.22)';
+  ctx.lineWidth=Math.max(2,lineThickness()*.55);
+  ctx.beginPath();
+  for(const s of segments){
+    const x1=xToScreen(s.a), x2=xToScreen(s.b);
+    if(x2<-80 || x1>cssW+80)continue;
+    ctx.moveTo(x1,y);
+    ctx.lineTo(x2,y);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function drawRows(){
+  drawGuide();
+  for(let row=0; row<=currentIteration; row++){
+    drawSegments(row, getSegments(row), 1);
+  }
+  let transitionRow=null;
+  if(transition){
+    transitionRow=transition.from+1;
+    drawThinPreview(transitionRow, getSegments(transition.from));
+    drawSegments(transitionRow, getSegments(transitionRow), clamp(transition.progress,0,1));
+    drawRemoved(transitionRow, getRemovedMiddles(transition.from), transition.progress);
+  }
+  for(let row=0; row<=currentIteration; row++) drawRowLabel(row);
+  if(transitionRow!==null) drawRowLabel(transitionRow);
+}
+function render(){clear();drawRows();updateRangeReadout();}
+function resizeCanvas(){
+  setCanvasCssHeight();
+  const rect=canvas.getBoundingClientRect();
+  dpr=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+  cssW=Math.max(280,rect.width); cssH=Math.max(320,rect.height);
+  canvas.width=Math.round(cssW*dpr); canvas.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  clampViewScale();
+  render();
+}
+function resetView(){view={scale:1,tx:0,ty:0};zoomNote.classList.remove('show');}
+function pauseAnimation(){
+  running=false; cancelAnimationFrame(raf); transition=null; lastTick=0;
+  updateButtons(); render();
+}
+function animationDelay(){
+  const s=Number(speedSlider.value);
+  return Math.round(1100 - (s/100)*1010);
+}
+function stepForward(){
+  const max=getMax();
+  if(currentIteration<max){currentIteration++; setIterationText(); updateButtons(); setCanvasCssHeight(); resizeCanvas();}
+}
+function stepBack(){
+  if(currentIteration>0){currentIteration--; setIterationText(); updateButtons(); setCanvasCssHeight(); resizeCanvas();}
+}
+function animateLoop(timestamp){
+  if(!running)return;
+  const max=getMax();
+  if(currentIteration>=max){pauseAnimation();return;}
+  if(isSlow()){
+    if(!transition) transition={from:currentIteration,start:timestamp,progress:0};
+    transition.progress=clamp((timestamp-transition.start)/1150,0,1);
+    render();
+    if(transition.progress>=1){
+      currentIteration++;
+      setIterationText();
+      transition=null;
+      setCanvasCssHeight();
+      resizeCanvas();
+    }
+  }else{
+    if(!lastTick) lastTick=timestamp;
+    if(timestamp-lastTick>=animationDelay()){
+      currentIteration++;
+      setIterationText();
+      lastTick=timestamp;
+      setCanvasCssHeight();
+      resizeCanvas();
+    }
+  }
+  updateButtons();
+  raf=requestAnimationFrame(animateLoop);
+}
+function beginAnimation(){
+  const max=getMax();
+  if(currentIteration>=max) currentIteration=0;
+  running=true; transition=null; lastTick=0;
+  setIterationText(); updateButtons(); setCanvasCssHeight(); resizeCanvas();
+  raf=requestAnimationFrame(animateLoop);
+}
+function toggleAnimation(){running?pauseAnimation():beginAnimation();}
+function fullReset(){
+  running=false; cancelAnimationFrame(raf); transition=null; lastTick=0;
+  currentIteration=0; resetView(); setIterationText(); updateButtons(); setCanvasCssHeight(); resizeCanvas();
+  wrap.scrollTop=0; wrap.scrollLeft=0;
+}
+function zoomAt(screenX, screenY, factor){
+  const before=screenToX(screenX);
+  view.scale=clamp(view.scale*factor,.8,maxZoom());
+  const after=xToScreen(before);
+  view.tx += screenX-after;
+  zoomNote.classList.add('show');
+  render();
+}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function centerOfPointers(){
+  const arr=[...pointerState.pointers.values()];
+  return {x:(arr[0].x+arr[1].x)/2,y:(arr[0].y+arr[1].y)/2};
+}
+wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const rect=canvas.getBoundingClientRect();
+  if(e.shiftKey){
+    view.ty -= e.deltaY;
+    zoomNote.classList.add('show');
+    render();
+    return;
+  }
+  zoomAt(e.clientX-rect.left,e.clientY-rect.top,Math.exp(-e.deltaY*0.0012));
+},{passive:false});
+wrap.addEventListener('pointerdown',e=>{
+  wrap.setPointerCapture(e.pointerId);
+  wrap.classList.add('dragging');
+  const rect=canvas.getBoundingClientRect();
+  const p={x:e.clientX-rect.left,y:e.clientY-rect.top};
+  pointerState.pointers.set(e.pointerId,p);
+  if(pointerState.pointers.size===1){pointerState.dragging=true;pointerState.lastX=p.x;pointerState.lastY=p.y;}
+  if(pointerState.pointers.size===2){
+    const arr=[...pointerState.pointers.values()];
+    pointerState.pinchDist=dist(arr[0],arr[1]); pointerState.pinchScale=view.scale; pointerState.pinchCenter=centerOfPointers();
+  }
+});
+wrap.addEventListener('pointermove',e=>{
+  if(!pointerState.pointers.has(e.pointerId))return;
+  const rect=canvas.getBoundingClientRect();
+  const p={x:e.clientX-rect.left,y:e.clientY-rect.top};
+  pointerState.pointers.set(e.pointerId,p);
+  if(pointerState.pointers.size===2){
+    const arr=[...pointerState.pointers.values()];
+    const c=centerOfPointers();
+    const before=screenToX(c.x);
+    const factor=dist(arr[0],arr[1])/(pointerState.pinchDist||1);
+    view.scale=clamp(pointerState.pinchScale*factor,.8,maxZoom());
+    const after=xToScreen(before);
+    view.tx += c.x-after;
+    view.ty += c.y-(pointerState.pinchCenter?.y ?? c.y);
+    pointerState.pinchCenter=c;
+    zoomNote.classList.add('show');
+    render();
+  }else if(pointerState.dragging){
+    view.tx += p.x-pointerState.lastX; view.ty += p.y-pointerState.lastY;
+    pointerState.lastX=p.x; pointerState.lastY=p.y;
+    zoomNote.classList.add('show');
+    render();
+  }
+});
+function endPointer(e){
+  pointerState.pointers.delete(e.pointerId);
+  pointerState.dragging=false;
+  if(pointerState.pointers.size===1){
+    const p=[...pointerState.pointers.values()][0];
+    pointerState.dragging=true; pointerState.lastX=p.x; pointerState.lastY=p.y;
+  }else if(pointerState.pointers.size===0){
+    wrap.classList.remove('dragging');
+  }
+}
+wrap.addEventListener('pointerup',endPointer); wrap.addEventListener('pointercancel',endPointer);
+
+animateBtn.addEventListener('click',toggleAnimation);
+resetBtn.addEventListener('click',fullReset);
+forwardBtn.addEventListener('click',()=>{if(!running)stepForward();});
+backBtn.addEventListener('click',()=>{if(!running)stepBack();});
+maxInput.addEventListener('change',()=>{
+  const max=getMax();
+  if(currentIteration>max) currentIteration=max;
+  setIterationText(); updateButtons(); setCanvasCssHeight(); resizeCanvas();
+});
+speedSlider.addEventListener('input',()=>{if(running){transition=null; lastTick=0;}});
+let resizeTimer=0;
+window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(resizeCanvas,80);});
+setIterationText(); updateButtons(); resizeCanvas();
+})();
+</script>
+</body>
+</html>
